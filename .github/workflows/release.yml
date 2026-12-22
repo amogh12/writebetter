@@ -1,0 +1,82 @@
+name: Release Builds
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen --group dev
+      - run: uv run pyinstaller writebetter.spec --noconfirm
+      - name: Package
+        shell: pwsh
+        run: Compress-Archive -Path dist\WriteBetter\* -DestinationPath WriteBetter-windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: WriteBetter-windows-x64.zip
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen --group dev
+      - run: uv run pyinstaller writebetter.spec --noconfirm
+      - run: ditto -c -k --sequesterRsrc --keepParent dist/WriteBetter.app WriteBetter-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-release
+          path: WriteBetter-macos.zip
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+      - run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 xclip
+      - run: uv sync --frozen --group dev
+      - run: uv run pyinstaller writebetter.spec --noconfirm
+      - run: cd dist && tar -czf ../WriteBetter-linux-x64.tar.gz WriteBetter
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-release
+          path: WriteBetter-linux-x64.tar.gz
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs:
+      - build-windows
+      - build-macos
+      - build-linux
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/WriteBetter-windows-x64.zip
+            release/WriteBetter-macos.zip
+            release/WriteBetter-linux-x64.tar.gz
+          generate_release_notes: true

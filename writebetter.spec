@@ -1,7 +1,24 @@
 # -*- mode: python ; coding: utf-8 -*-
+import sys
+
 from PyInstaller.utils.hooks import collect_all, collect_submodules
 
 pyside6_datas, pyside6_binaries, pyside6_hiddenimports = collect_all('PySide6')
+platform_hiddenimports = []
+if sys.platform == 'win32':
+    platform_hiddenimports = [
+        'keyring.backends.Windows',
+    ]
+elif sys.platform == 'darwin':
+    platform_hiddenimports = [
+        'keyring.backends.macOS',
+    ]
+elif sys.platform == 'linux':
+    platform_hiddenimports = [
+        'keyring.backends.SecretService',
+        'keyring.backends.kwallet',
+        'keyring.backends.libsecret',
+    ]
 
 a = Analysis(
     ['main.py'],
@@ -9,26 +26,23 @@ a = Analysis(
     binaries=pyside6_binaries,
     datas=[
         ('assets', 'assets'),
-        ('config.json', '.'),
         ('config.example.json', '.'),
         *pyside6_datas,
     ],
     hiddenimports=[
         *pyside6_hiddenimports,
         *collect_submodules('pynput'),
-        'keyring.backends.Windows',
+        *platform_hiddenimports,
         'keyring.backends.fail',
         'keyring.backends.null',
         'pyperclip',
-        'pyperclip.handlers',
-        'win32clipboard',
         'ctypes',
         'ctypes.wintypes',
     ],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=['desktop.platform_mac'],
+    excludes=[] if sys.platform == 'darwin' else ['desktop.platform_mac'],
     noarchive=False,
 )
 
@@ -50,7 +64,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=None,
+    icon='assets/writebetter.ico' if sys.platform == 'win32' else None,
 )
 
 coll = COLLECT(
@@ -62,3 +76,16 @@ coll = COLLECT(
     upx_exclude=[],
     name='WriteBetter',
 )
+
+if sys.platform == 'darwin':
+    app = BUNDLE(
+        coll,
+        name='WriteBetter.app',
+        icon='assets/writebetter.icns',
+        bundle_identifier='com.writebetter.app',
+        info_plist={
+            'LSUIElement': True,
+            'NSInputMonitoringUsageDescription': 'WriteBetter monitors the configured shortcut to open the rewrite popup.',
+            'NSAppleEventsUsageDescription': 'WriteBetter sends copy and paste keyboard events to rewrite selected text.',
+        },
+    )

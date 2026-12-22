@@ -1,19 +1,22 @@
 from __future__ import annotations
 
-import keyring
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtWidgets import (
+    QCheckBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QComboBox,
     QSpinBox,
     QVBoxLayout,
 )
+from desktop.startup import apply_startup_setting, startup_enabled, startup_supported
+from core.config import get_api_key, set_api_key
 
 # Maps Qt key codes to pynput key names
 _DARK_CSS = """
@@ -154,6 +157,20 @@ class SettingsDialog(QDialog):
         self._default_instr = QLineEdit(self._cfg.get("default_instructions", ""))
         form.addRow("Default instructions:", self._default_instr)
 
+        start_on_login_default = bool(self._cfg.get("start_on_login", False))
+        if "start_on_login" not in self._cfg and startup_supported():
+            try:
+                start_on_login_default = startup_enabled()
+            except Exception:
+                start_on_login_default = False
+
+        self._start_on_login = QCheckBox("Start WriteBetter when I sign in")
+        self._start_on_login.setChecked(start_on_login_default)
+        if not startup_supported():
+            self._start_on_login.setEnabled(False)
+            self._start_on_login.setToolTip("Start at login is not available on this platform.")
+        form.addRow("Startup:", self._start_on_login)
+
         self._active_provider = QComboBox()
         for p in self._cfg.get("providers", []):
             self._active_provider.addItem(p["id"])
@@ -164,7 +181,7 @@ class SettingsDialog(QDialog):
 
         layout.addLayout(form)
 
-        layout.addWidget(QLabel("API Keys (stored in Windows Credential Manager):"))
+        layout.addWidget(QLabel("API Keys (stored in your operating system's credential manager):"))
         self._key_edits: dict[str, QLineEdit] = {}
         for p in self._cfg.get("providers", []):
             key_ref = p.get("key_ref", "")
@@ -174,10 +191,14 @@ class SettingsDialog(QDialog):
             row.addWidget(QLabel(f"  {p['id']}:"))
             edit = QLineEdit()
             edit.setEchoMode(QLineEdit.EchoMode.Password)
-            existing = keyring.get_password("writebetter", key_ref)
-            if existing:
-                edit.setText(existing)
-            edit.setPlaceholderText("sk-… or leave blank to keep")
+            try:
+                existing = get_api_key(key_ref)
+                if existing:
+                    edit.setText(existing)
+                edit.setPlaceholderText("sk-… or leave blank to keep")
+            except Exception as exc:
+                edit.setEnabled(False)
+                edit.setPlaceholderText(f"Credential store unavailable: {exc}")
             self._key_edits[key_ref] = edit
             row.addWidget(edit, 1)
             layout.addLayout(row)
@@ -201,12 +222,27 @@ class SettingsDialog(QDialog):
         self._cfg["hotkey"] = self._hotkey.text()
         self._cfg["num_variants"] = self._num_variants.value()
         self._cfg["default_instructions"] = self._default_instr.text()
+        self._cfg["start_on_login"] = self._start_on_login.isChecked()
         self._cfg["active_provider"] = self._active_provider.currentText()
+
+        try:
+            apply_startup_setting(self._cfg["start_on_login"])
+        except Exception as exc:
+            QMessageBox.critical(
+                self,
+                "Could not update startup setting",
+                f"WriteBetter could not update start-at-login.\n\n{exc}",
+            )
+            return
 
         for key_ref, edit in self._key_edits.items():
             val = edit.text().strip()
             if val:
-                keyring.set_password("writebetter", key_ref, val)
+                try:
+                    set_api_key(key_ref, val)
+                except Exception as exc:
+                    QMessageBox.critical(self, "Could not save API key", str(exc))
+                    return
 
         self._save_fn(self._cfg)
         self.needs_restart = True

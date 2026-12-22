@@ -5,6 +5,7 @@ from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import QApplication
 
 from core.config import load_config, save_config
+from desktop.startup import apply_startup_setting
 from desktop.tray import create_tray
 
 
@@ -118,6 +119,7 @@ def _on_apply(text: str) -> None:
 
 def _show_settings() -> None:
     import subprocess
+    from pathlib import Path
     from desktop.settings import SettingsDialog
 
     def _save_and_reload(new_cfg: dict) -> None:
@@ -129,11 +131,16 @@ def _show_settings() -> None:
     dlg.exec()
 
     if dlg.needs_restart:
-        from pathlib import Path
         print("[main] restarting to apply settings…", flush=True)
+        if getattr(sys, "frozen", False):
+            cmd = [sys.executable]
+            cwd = str(Path(sys.executable).resolve().parent)
+        else:
+            cmd = [sys.executable, str(Path(__file__).resolve())]
+            cwd = str(Path(__file__).parent)
         subprocess.Popen(
-            [sys.executable, str(Path(__file__).resolve())],
-            cwd=str(Path(__file__).parent),
+            cmd,
+            cwd=cwd,
         )
         QApplication.instance().quit()
 
@@ -142,6 +149,11 @@ def main() -> None:
     global _cfg, _bridge
 
     _cfg = load_config()
+
+    try:
+        apply_startup_setting(bool(_cfg.get("start_on_login", False)))
+    except Exception as exc:
+        print(f"[startup WARN] failed to apply start-at-login setting: {exc}", file=sys.stderr, flush=True)
 
     app = QApplication(sys.argv)
     _apply_dark_palette(app)

@@ -1,4 +1,5 @@
 import sys
+from pathlib import Path
 
 from PySide6.QtCore import QSize, QTimer
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
@@ -6,9 +7,12 @@ from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
 
 def _make_icon() -> QIcon:
+    assets = Path(__file__).parent.parent / "assets"
+    if sys.platform == "win32":
+        win_icon = assets / "writebetter.ico"
+        if win_icon.exists():
+            return QIcon(str(win_icon))
     if sys.platform == "darwin":
-        from pathlib import Path
-        assets = Path(__file__).parent.parent / "assets"
         icon = QIcon()
         for size in (18, 36, 72):
             f = assets / f"icon_{size}.png"
@@ -16,6 +20,9 @@ def _make_icon() -> QIcon:
                 icon.addFile(str(f), QSize(size, size))
         if not icon.isNull():
             return icon
+    fallback_png = assets / "icon_256.png"
+    if fallback_png.exists():
+        return QIcon(str(fallback_png))
 
     # Windows / fallback: painted indigo circle with "W"
     px = QPixmap(22, 22)

@@ -1,7 +1,9 @@
 {
+  "trigger": "hotkey",
   "hotkey": "<ctrl>+<shift>+<space>",
   "num_variants": 3,
   "key_sleep_ms": 150,
+  "start_on_login": false,
   "default_instructions": "Keep my meaning. Fix grammar. Natural, not over-formal.",
   "providers": [
     {"id": "openai",     "type": "openai_compat", "base_url": "https://api.openai.com/v1",                               "model": "gpt-4o-mini",                 "key_ref": "openai"},

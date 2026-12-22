@@ -1,239 +1,126 @@
 # WriteBetter
 
-A lightweight desktop utility that rewrites selected text using an LLM of your choice. Select any text, press a hotkey, and get multiple rewrite variants in a popup — then click one to paste it back instantly.
+[![Release Builds](https://img.shields.io/github/actions/workflow/status/amogh12/writebetter/release.yml?label=release%20builds)](https://github.com/amogh12/writebetter/actions/workflows/release.yml)
+[![Latest Release](https://img.shields.io/github/v/release/amogh12/writebetter)](https://github.com/amogh12/writebetter/releases)
 
-Works on **Windows** and **macOS**.
+![WriteBetter Icon](assets/icon_256.png)
 
----
+WriteBetter is a desktop writing assistant that rewrites selected text instantly with your preferred LLM.  
+Select text anywhere, trigger WriteBetter, and paste back a cleaner version in one click.
 
-## How it works
+## Features
 
-1. Select text in any app (browser, email, editor, anything)
-2. Press the hotkey (`Ctrl+Shift+F9` by default)
-3. A popup appears with rewrite variants
-4. Click a variant to paste it back, or press `1` / `2` / `3` on the keyboard
+- Global trigger (`Ctrl+Shift+F10` by default) from any app
+- Multiple rewrite variants in a fast popup
+- One-click replace into the original app
+- Provider switching (OpenAI, Anthropic, Google, OpenRouter, NVIDIA NIM, local Ollama)
+- Secure key storage via OS credential manager
+- **Start on login** setting in-app
 
----
+## Quick start (source)
 
-## Requirements
+### 1) Install prerequisites
 
-### All platforms
-- **Python 3.12 or later** — [python.org/downloads](https://www.python.org/downloads/)
-- **uv** — fast Python package manager (replaces pip + venv)
-- **An API key** for at least one supported provider (see providers list below)
+- Python 3.12+
+- [uv](https://docs.astral.sh/uv/)
 
-### Windows
-- Windows 10 or Windows 11
-- No additional system dependencies
-
-### macOS
-- macOS 12 (Monterey) or later
-- **Accessibility permission** — required for the hotkey to work (the system will prompt you on first run; you can also grant it manually in System Settings → Privacy & Security → Accessibility)
-
----
-
-## Supported providers
-
-| Provider | Model (default) | Get a key |
-|---|---|---|
-| OpenAI | gpt-4o-mini | platform.openai.com |
-| Anthropic | claude-sonnet-4-5 | console.anthropic.com |
-| Google Gemini | gemini-2.5-flash | aistudio.google.com |
-| OpenRouter | claude-sonnet-4-5 | openrouter.ai |
-| NVIDIA NIM | llama-3.3-70b-instruct | build.nvidia.com |
-| Ollama (local) | llama3.1:8b | ollama.com (free, runs locally) |
-
-You only need a key for the provider you want to use. Ollama requires no key.
-
----
-
-## Installation
-
-### Step 1 — Install uv
-
-**Windows** (PowerShell):
-```powershell
-powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-```
-
-**macOS** (Terminal):
-```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
-```
-
-Restart your terminal after installing.
-
----
-
-### Step 2 — Download the project
+### 2) Clone and install
 
 ```bash
-git clone https://github.com/your-username/writebetter.git
+git clone https://github.com/amogh12/writebetter.git
 cd writebetter
-```
-
-Or download and unzip the project folder, then open a terminal in it.
-
----
-
-### Step 3 — Install dependencies
-
-```bash
 uv sync
 ```
 
-This creates a virtual environment and installs everything automatically. It takes about 1–2 minutes the first time.
+### 3) Run
 
----
-
-### Step 4 — Run the app
-
-**Windows:**
 ```bash
 uv run python main.py
 ```
 
-**macOS:**
-```bash
-uv run python main.py
-```
+Look for the WriteBetter tray icon, then open **Settings** to add your API key.
 
-The app starts in the background. Look for the **W** icon in:
-- Windows: system tray (bottom-right, near the clock)
-- macOS: menu bar (top-right)
+## Settings
 
----
+Open the tray icon menu → **Settings**.
 
-### Step 5 — Add your API key
+You can configure:
 
-1. Right-click the tray/menu bar icon → **Settings**
-2. Find your provider under **API Keys**
-3. Paste your key and click **Save**
-4. The app restarts automatically
+- Trigger mode (`Hotkey` or `Ctrl+C`)
+- Hotkey combo
+- Number of variants
+- Default rewrite instructions
+- Active provider
+- API keys (stored in Windows Credential Manager / macOS Keychain)
+- **Start WriteBetter when I sign in**
 
-API keys are stored securely in the OS credential store (Windows Credential Manager on Windows, Keychain on macOS) — never in any file.
-
----
-
-## Building a Windows executable
-
-You can produce a standalone `WriteBetter.exe` that runs without Python or uv installed. The output is a folder (~660 MB, mostly Qt) that you can copy anywhere.
-
-### Prerequisites
-
-Install dependencies first (including the dev build tool):
+## Local builds
 
 ```bash
-uv sync
-```
-
-### Build
-
-```bash
+uv sync --group dev
 uv run pyinstaller writebetter.spec --noconfirm
 ```
 
-Output lands in `dist\WriteBetter\`. That folder contains:
+Output is created under `dist/`:
 
-```
-dist\WriteBetter\
-├── WriteBetter.exe   ← double-click to run
-├── config.json       ← your settings
-└── _internal\        ← Qt DLLs, Python runtime (don't touch)
-```
+- Windows: `dist\WriteBetter\WriteBetter.exe`
+- macOS: `dist/WriteBetter.app`
+- Linux: `dist/WriteBetter/WriteBetter`
 
-### Run the built exe
+## Platform notes
 
-Double-click `WriteBetter.exe`, or from a terminal:
+- **Windows:** Windows 10/11; no extra system packages are required.
+- **macOS:** Accessibility and Input Monitoring permission are required for global shortcuts and simulated copy/paste. An unsigned local build may require approval in System Settings.
+- **Linux:** supported on an X11 desktop session. Install `xclip` or `xsel` for clipboard access, and use a running Secret Service/GNOME Keyring or KWallet for API-key storage. Native Wayland global keyboard control is not reliably supported by `pynput`.
+
+Start-on-login is supported on all three platforms. Linux uses the desktop's XDG Autostart directory.
+
+## GitHub releases
+
+The release workflow at `.github/workflows/release.yml` builds on each platform natively:
+
+How it works:
+
+1. Push a version tag like `v1.0.0`
+2. GitHub Actions builds Windows, macOS, and Linux bundles
+3. It attaches all platform archives to the GitHub Release automatically
+
+Create a release:
 
 ```bash
-.\dist\WriteBetter\WriteBetter.exe
+git tag v1.0.0
+git push origin v1.0.0
 ```
 
-Look for the **W** icon in the system tray (bottom-right, near the clock).
+You can also run the workflow manually from **Actions** using `workflow_dispatch`.
 
-### Notes
+## Configuration reference
 
-- API keys are stored in **Windows Credential Manager**, not in the folder. Re-enter them via Settings if you copy the folder to a different machine.
-- The `build\` and `dist\` folders are git-ignored — don't commit them.
-- To rebuild after a code change, run the same `pyinstaller` command again. The `--noconfirm` flag overwrites the previous build without prompting.
+`config.json` values:
 
----
+- `trigger`
+- `hotkey`
+- `num_variants`
+- `key_sleep_ms`
+- `start_on_login`
+- `default_instructions`
+- `providers`
+- `active_provider`
 
-## Configuration
+Use `config.example.json` as a template.
 
-Settings are in `config.json` in the project folder. The Settings UI covers the most common options. You can also edit the file directly:
+## Project layout
 
-| Setting | Default | Description |
-|---|---|---|
-| `trigger` | `hotkey` | `hotkey` fires on the configured key combo; `ctrl_c` fires on every copy |
-| `hotkey` | `<ctrl>+<shift>+<f9>` | Key combo (edit via Settings UI) |
-| `num_variants` | `3` | How many rewrites to generate (1–9) |
-| `active_provider` | `openai` | Which provider to use |
-| `default_instructions` | Keep my meaning... | Default rewrite instruction |
-
-Per-provider settings (edit `config.json` directly):
-
-| Setting | Default | Description |
-|---|---|---|
-| `timeout` | `60` | Request timeout in seconds (NVIDIA NIM may need `180`) |
-
----
-
-## Project structure
-
-```
-writebetter/
-├── main.py                  # Entry point — starts tray, hotkey listener, Qt app
-├── config.json              # App settings (not API keys)
-├── config.example.json      # Reference copy of config with comments
-├── pyproject.toml           # Python project metadata and dependencies
-│
-├── core/
-│   ├── config.py            # Load/save config, build provider instances
-│   ├── variants.py          # Prompt construction, LLM call, parse variants
-│   └── providers/
-│       ├── base.py          # Abstract Provider interface
-│       ├── openai_compat.py # OpenAI-compatible endpoint (OpenAI, Google, OpenRouter, NVIDIA, Ollama)
-│       └── anthropic.py     # Anthropic native API
-│
-├── desktop/
-│   ├── popup.py             # Main rewrite popup window (cards, worker thread)
-│   ├── settings.py          # Settings dialog
-│   ├── tray.py              # System tray / menu bar icon
-│   ├── hotkey.py            # Global hotkey listener (Windows: ctypes hook, Mac: pynput)
-│   ├── capture.py           # Simulate copy to get selected text
-│   ├── replace.py           # Simulate paste to replace text
-│   └── platform_mac.py      # macOS-specific helpers (dock icon, window focus)
-│
-└── assets/
-    ├── icon_18.png          # Menu bar icon for macOS (18×18)
-    ├── icon_36.png          # Menu bar icon for macOS Retina (36×36)
-    └── icon_72.png          # Menu bar icon for macOS high-DPI (72×72)
-```
-
----
-
-## Keyboard shortcuts (popup)
-
-| Key | Action |
-|---|---|
-| `1` / `2` / `3` | Pick that variant and paste it |
-| `Escape` | Close popup |
-| `Enter` (in instructions field) | Regenerate with current instructions |
-
----
+- `main.py` — app entrypoint
+- `core/` — config, provider clients, rewrite generation
+- `desktop/` — tray, popup, hotkey, settings, startup integration
+- `assets/` — app icons and branding assets
+- `writebetter.spec` — PyInstaller spec
 
 ## Troubleshooting
 
-**Hotkey does nothing on macOS**
-Grant Accessibility permission: System Settings → Privacy & Security → Accessibility → enable WriteBetter (or your terminal app).
-
-**Popup appears but text is not replaced**
-The app pastes via simulated keyboard input. Make sure the original window is still focused when you click a variant.
-
-**NVIDIA NIM times out**
-NVIDIA NIM can be slow for large models. Increase the timeout in `config.json` under the nvidia_nim provider entry: `"timeout": 180`.
-
-**App won't start — missing module**
-Run `uv sync` again to make sure all dependencies are installed.
+- - **Hotkey does nothing on macOS:** grant Accessibility and Input Monitoring permission.
+- **Hotkey/clipboard does not work on Linux:** use an X11 session and install `xclip` or `xsel`.
+- **Variants appear but paste fails:** keep focus on the target app before choosing a variant.
+- **NVIDIA NIM timeouts:** increase provider `timeout` in `config.json` (for example `180`).
+- **Missing dependencies:** rerun `uv sync`.
